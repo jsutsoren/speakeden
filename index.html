@@ -252,7 +252,9 @@
       .creator-header h2 { margin: 0 0 6px; font-family: var(--serif); font-size: 29px; font-weight: 400; letter-spacing: -.04em; }
       .creator-header p { max-width: 430px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
       .creator-close { width: 35px; height: 35px; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 50%; background: var(--white); color: var(--ink); font-size: 20px; line-height: 1; }
-      .creator-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 21px 25px; }
+      .creator-auth { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 25px; border-bottom: 1px solid var(--line); }
+      .creator-fields { min-width: 0; margin: 0; border: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 21px 25px; }
+      .creator-fields:disabled { opacity: .48; }
       .creator-field { display: grid; gap: 7px; color: #435149; font-size: 11px; font-weight: 700; }
       .creator-field input[type="text"] { width: 100%; min-height: 41px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--white); color: var(--ink); font: inherit; font-size: 12px; font-weight: 500; }
       .creator-field input[type="color"] { width: 100%; height: 41px; padding: 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--white); }
@@ -260,7 +262,8 @@
       .creator-field output { color: var(--muted); font-size: 10px; font-weight: 500; }
       .creator-field small { color: var(--muted); font-size: 9px; font-weight: 500; }
       .creator-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 25px 21px; border-top: 1px solid var(--line); }
-      .creator-status { margin: 0; color: var(--green); font-size: 11px; }
+      .creator-status { margin: 0; color: var(--green); font-size: 11px; line-height: 1.5; }
+      .creator-auth .button { min-height: 36px; padding: 0 14px; font-size: 11px; }
       .creator-reset { min-height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font-size: 11px; font-weight: 700; }
       .creator-reset:hover { background: var(--white); }
       .creator-actions-right { display: flex; align-items: center; gap: 9px; }
@@ -332,6 +335,7 @@
         .footer-inner { align-items: flex-start; flex-wrap: wrap; }
         .footer-note { width: 100%; text-align: left; }
         .creator-fields { grid-template-columns: 1fr; gap: 13px; padding: 17px 19px; }
+        .creator-auth { align-items: flex-start; flex-direction: column; padding: 13px 19px; }
         .creator-header { padding: 20px 19px 16px; }
         .creator-actions { align-items: flex-start; flex-direction: column; padding: 14px 19px 18px; }
         .creator-actions-right { width: 100%; justify-content: flex-end; }
@@ -486,11 +490,19 @@
         <div class="creator-header">
           <div>
             <h2 id="creator-title">Make it yours.</h2>
-            <p>Changes preview instantly and save in this browser only. This editor has no private login; edits won’t publish or sync to other devices.</p>
+            <p>Sign in with the creator’s GitHub account to update the live site. Changes sync to every visitor in real time.</p>
           </div>
           <button class="creator-close" type="submit" aria-label="Close creator studio">&times;</button>
         </div>
-        <div class="creator-fields">
+        <div class="creator-auth">
+          <p class="creator-status" id="creator-status" role="status" aria-live="polite">Checking creator access…</p>
+          <div class="creator-actions-right">
+            <button class="button" id="creator-sign-in" type="button">Sign in with GitHub</button>
+            <button class="creator-reset" id="creator-sign-out" type="button" hidden>Sign out</button>
+          </div>
+        </div>
+        <fieldset class="creator-fields" id="creator-fields" disabled>
+          <legend class="sr-only">Website customization</legend>
           <label class="creator-field">Brand name
             <input id="creator-brand" type="text" maxlength="32" autocomplete="off">
           </label>
@@ -516,17 +528,17 @@
           <label class="creator-field">Page background
             <input id="creator-paper" type="color">
           </label>
-        </div>
+        </fieldset>
         <div class="creator-actions">
-          <p class="creator-status" id="creator-status" role="status" aria-live="polite">Ready to personalize.</p>
           <div class="creator-actions-right">
-            <button class="creator-reset" id="creator-reset" type="button">Restore original</button>
+            <button class="creator-reset" id="creator-reset" type="button" disabled>Restore original</button>
             <button class="button" type="submit">Done</button>
           </div>
         </div>
       </form>
     </dialog>
 
+    <script src="./supabase-config.js"></script>
     <script>
       const pathContent = {
         everyday: {
@@ -634,9 +646,12 @@
         paper: "#f6f4ec",
         radius: 0
       };
-      const creatorStorageKey = "morar-creator-settings-v1";
       const creatorDialog = document.getElementById("creator-dialog");
       const creatorStatus = document.getElementById("creator-status");
+      const creatorFields = document.getElementById("creator-fields");
+      const creatorSignIn = document.getElementById("creator-sign-in");
+      const creatorSignOut = document.getElementById("creator-sign-out");
+      const creatorReset = document.getElementById("creator-reset");
       const creatorInputs = {
         brand: document.getElementById("creator-brand"),
         headline: document.getElementById("creator-headline"),
@@ -648,33 +663,34 @@
         radius: document.getElementById("creator-radius")
       };
       let creatorSettings = { ...creatorDefaults };
+      let creatorClient = null;
+      let isCreator = false;
+      let creatorSaveTimer = null;
 
-      const readCreatorSettings = () => {
-        try {
-          const stored = localStorage.getItem(creatorStorageKey);
-          if (!stored) return;
-          const parsed = JSON.parse(stored);
-          for (const key of ["brand", "headline", "navButton", "heroButton", "bottomButton"]) {
-            if (typeof parsed[key] === "string" && parsed[key].trim()) {
-              creatorSettings[key] = parsed[key].trim().slice(0, creatorDefaults[key].length === 0 ? 90 : key === "headline" ? 90 : 32);
-            }
+      const normalizeCreatorSettings = (value) => {
+        const settings = { ...creatorDefaults };
+        if (!value || typeof value !== "object" || Array.isArray(value)) return settings;
+        const textLimits = { brand: 32, headline: 90, navButton: 32, heroButton: 32, bottomButton: 32 };
+        for (const [key, limit] of Object.entries(textLimits)) {
+          if (typeof value[key] === "string" && value[key].trim()) {
+            settings[key] = value[key].trim().slice(0, limit);
           }
-          for (const key of ["green", "paper"]) {
-            if (typeof parsed[key] === "string" && /^#[\da-f]{6}$/i.test(parsed[key])) creatorSettings[key] = parsed[key];
-          }
-          if (Number.isInteger(parsed.radius) && parsed.radius >= 0 && parsed.radius <= 40) creatorSettings.radius = parsed.radius;
-        } catch {
-          creatorStatus.textContent = "Saved settings couldn’t be read. You can restore the original design.";
         }
+        for (const key of ["green", "paper"]) {
+          if (typeof value[key] === "string" && /^#[\da-f]{6}$/i.test(value[key])) settings[key] = value[key];
+        }
+        if (Number.isInteger(value.radius) && value.radius >= 0 && value.radius <= 40) settings.radius = value.radius;
+        return settings;
       };
       const syncCreatorInputs = () => {
         Object.entries(creatorInputs).forEach(([key, input]) => { input.value = creatorSettings[key]; });
         document.getElementById("creator-radius-output").textContent = creatorSettings.radius === 0 ? "Pill" : `${creatorSettings.radius}px`;
       };
       const setBrandText = (element, brand) => {
-        element.setAttribute("aria-label", `${brand} home`);
+        const label = brand || creatorDefaults.brand;
+        element.setAttribute("aria-label", `${label} home`);
         const textNode = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
-        if (textNode) textNode.textContent = brand;
+        if (textNode) textNode.textContent = label;
       };
       const setButtonText = (element, label) => {
         const textNode = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
@@ -686,44 +702,187 @@
         document.documentElement.style.setProperty("--paper", creatorSettings.paper);
         document.documentElement.style.setProperty("--button-radius", creatorSettings.radius === 0 ? "999px" : `${creatorSettings.radius}px`);
         document.querySelectorAll(".brand").forEach((element) => setBrandText(element, creatorSettings.brand));
-        document.getElementById("hero-title").textContent = creatorSettings.headline;
+        document.getElementById("hero-title").textContent = creatorSettings.headline || creatorDefaults.headline;
         document.querySelectorAll(".button").forEach((element) => {
-          if (element.closest(".nav-actions")) setButtonText(element, creatorSettings.navButton);
-          else if (element.closest(".hero-actions")) setButtonText(element, creatorSettings.heroButton);
-          else if (element.closest(".closing-card")) setButtonText(element, creatorSettings.bottomButton);
+          if (element.closest(".nav-actions")) setButtonText(element, creatorSettings.navButton || creatorDefaults.navButton);
+          else if (element.closest(".hero-actions")) setButtonText(element, creatorSettings.heroButton || creatorDefaults.heroButton);
+          else if (element.closest(".closing-card")) setButtonText(element, creatorSettings.bottomButton || creatorDefaults.bottomButton);
         });
       };
-      const saveCreatorSettings = () => {
+      const setCreatorStatus = (message) => { creatorStatus.textContent = message; };
+      const updateCreatorAccess = async (user) => {
+        isCreator = false;
+        if (user) {
+          const { data, error } = await creatorClient.rpc("is_morar_creator");
+          if (error) throw error;
+          isCreator = data === true;
+        }
+        creatorFields.disabled = !isCreator;
+        creatorReset.disabled = !isCreator;
+        creatorSignIn.hidden = Boolean(user);
+        creatorSignOut.hidden = !user;
+
+        if (isCreator) {
+          setCreatorStatus("Signed in as @jsutsoren. Your changes sync live for everyone.");
+          return;
+        }
+        if (user) {
+          setCreatorStatus("This GitHub account can’t edit this site. Sign in as @jsutsoren.");
+          const { error } = await creatorClient.auth.signOut();
+          if (error) throw error;
+          creatorSignOut.hidden = true;
+          creatorSignIn.hidden = false;
+          return;
+        }
+        setCreatorStatus("Sign in with GitHub as @jsutsoren to edit this website.");
+      };
+
+      document.getElementById("creator-launch").addEventListener("click", () => creatorDialog.showModal());
+      creatorSignIn.addEventListener("click", async () => {
+        if (!creatorClient) {
+          setCreatorStatus("Creator access is not connected yet. Complete the Supabase setup first.");
+          return;
+        }
+        creatorSignIn.disabled = true;
         try {
-          localStorage.setItem(creatorStorageKey, JSON.stringify(creatorSettings));
-          creatorStatus.textContent = "Saved on this device.";
-        } catch {
-          creatorStatus.textContent = "Preview updated, but this browser couldn’t save it.";
+          const { error } = await creatorClient.auth.signInWithOAuth({
+            provider: "github",
+            options: { redirectTo: `${window.location.origin}${window.location.pathname}` }
+          });
+          if (error) setCreatorStatus(`GitHub sign-in failed: ${error.message}`);
+        } catch (error) {
+          setCreatorStatus(`GitHub sign-in failed: ${error.message}`);
+        } finally {
+          creatorSignIn.disabled = false;
+        }
+      });
+
+      creatorSignOut.addEventListener("click", async () => {
+        try {
+          const { error } = await creatorClient.auth.signOut();
+          if (error) throw error;
+          await updateCreatorAccess(null);
+        } catch (error) {
+          setCreatorStatus(`Sign out failed: ${error.message}`);
+        }
+      });
+
+      const saveCreatorSettings = async () => {
+        const settings = normalizeCreatorSettings(creatorSettings);
+        try {
+          const { error } = await creatorClient
+            .from("site_settings")
+            .upsert({ id: true, settings }, { onConflict: "id" });
+          if (error) throw error;
+          creatorSettings = settings;
+          applyCreatorSettings();
+          setCreatorStatus("Saved and synced live to every visitor.");
+        } catch (error) {
+          setCreatorStatus(`Couldn’t publish changes: ${error.message}`);
         }
       };
-      readCreatorSettings();
-      applyCreatorSettings();
-      syncCreatorInputs();
-      document.getElementById("creator-launch").addEventListener("click", () => creatorDialog.showModal());
-      document.getElementById("creator-reset").addEventListener("click", () => {
+
+      creatorReset.addEventListener("click", async () => {
+        if (!isCreator) return;
+        clearTimeout(creatorSaveTimer);
         creatorSettings = { ...creatorDefaults };
         applyCreatorSettings();
         syncCreatorInputs();
-        try {
-          localStorage.removeItem(creatorStorageKey);
-          creatorStatus.textContent = "Original design restored.";
-        } catch {
-          creatorStatus.textContent = "Original preview restored, but saved settings couldn’t be cleared.";
-        }
+        await saveCreatorSettings();
       });
+
       Object.entries(creatorInputs).forEach(([key, input]) => {
         input.addEventListener("input", () => {
-          creatorSettings[key] = key === "radius" ? Number(input.value) : input.value.trim() || creatorDefaults[key];
-          syncCreatorInputs();
+          if (!isCreator) return;
+          creatorSettings[key] = key === "radius" ? Number(input.value) : input.value;
+          if (key === "radius") {
+            document.getElementById("creator-radius-output").textContent = creatorSettings.radius === 0 ? "Pill" : `${creatorSettings.radius}px`;
+          }
           applyCreatorSettings();
-          saveCreatorSettings();
+          setCreatorStatus("Preview updated. Syncing your changes…");
+          clearTimeout(creatorSaveTimer);
+          creatorSaveTimer = setTimeout(() => { void saveCreatorSettings(); }, 500);
         });
       });
+
+      const backendConfig = window.MORAR_SUPABASE_CONFIG;
+      const isBackendConfigured = backendConfig?.url
+        && backendConfig?.anonKey
+        && !backendConfig.url.includes("YOUR_PROJECT")
+        && !backendConfig.anonKey.includes("YOUR_SUPABASE");
+      const initializeConfiguredBackend = async () => {
+        if (!window.supabase?.createClient) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("Couldn’t load the Supabase client library."));
+            document.head.append(script);
+          });
+        }
+        if (!window.supabase?.createClient) throw new Error("The Supabase client library did not initialize.");
+
+        creatorClient = window.supabase.createClient(backendConfig.url, backendConfig.anonKey);
+        const loadRemoteSettings = async () => {
+          const { data, error } = await creatorClient
+            .from("site_settings")
+            .select("settings")
+            .eq("id", true)
+            .maybeSingle();
+          if (error) throw error;
+          if (!data?.settings) return;
+          creatorSettings = normalizeCreatorSettings(data.settings);
+          applyCreatorSettings();
+          if (!creatorFields.contains(document.activeElement)) syncCreatorInputs();
+        };
+        creatorClient.auth.onAuthStateChange((_event, session) => {
+          window.setTimeout(() => {
+            void updateCreatorAccess(session?.user || null).catch((error) => setCreatorStatus(`Couldn’t verify GitHub access: ${error.message}`));
+          }, 0);
+        });
+
+        const { data: sessionData, error: sessionError } = await creatorClient.auth.getSession();
+        if (sessionError) throw sessionError;
+        await updateCreatorAccess(sessionData.session?.user || null);
+        await loadRemoteSettings();
+        creatorClient
+          .channel("morar-site-settings")
+          .on("postgres_changes", { event: "*", schema: "public", table: "site_settings", filter: "id=eq.true" }, (payload) => {
+            if (!payload.new?.settings) return;
+            creatorSettings = normalizeCreatorSettings(payload.new.settings);
+            applyCreatorSettings();
+            if (!creatorFields.contains(document.activeElement)) syncCreatorInputs();
+            if (isCreator) setCreatorStatus("Saved and synced live to every visitor.");
+          })
+          .subscribe((status) => {
+            if (status === "SUBSCRIBED") {
+              void loadRemoteSettings().catch((error) => setCreatorStatus(`Couldn’t load shared settings: ${error.message}`));
+            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+              setCreatorStatus(`Live updates disconnected (${status}).`);
+            }
+          });
+      };
+      if (!isBackendConfigured || !window.supabase?.createClient) {
+        if (!isBackendConfigured) {
+          creatorSignIn.disabled = true;
+          creatorFields.disabled = true;
+          creatorReset.disabled = true;
+          setCreatorStatus("Shared editing is not connected. Finish the Supabase setup to enable secure sign-in and live sync.");
+        } else {
+          void initializeConfiguredBackend().catch((error) => {
+            creatorSignIn.disabled = true;
+            creatorFields.disabled = true;
+            creatorReset.disabled = true;
+            setCreatorStatus(`Shared creator setup failed: ${error.message}`);
+          });
+        }
+      } else {
+        void initializeConfiguredBackend().catch((error) => {
+          creatorFields.disabled = true;
+          creatorReset.disabled = true;
+          setCreatorStatus(`Shared creator setup failed: ${error.message}`);
+        });
+      }
     </script>
   </body>
 </html>
