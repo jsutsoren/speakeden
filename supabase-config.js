@@ -1,4 +1,4 @@
 window.MORAR_SUPABASE_CONFIG = {
-  url: "YOUR_PROJECT_URL",
-  anonKey: "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY"
+  url: "https://pflinokikepricdtgnkn.supabase.co",
+  anonKey: "sb_publishable_iyJyfUT9SiUjEcO-DGjY0g_cSicpLcx"
 };
