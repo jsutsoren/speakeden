@@ -19,6 +19,7 @@
         --lime: #d6ef8d;
         --orange: #e78353;
         --line: #e6e5dc;
+        --button-radius: 999px;
         --serif: Georgia, "Times New Roman", serif;
         --sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
       }
@@ -59,7 +60,7 @@
         gap: 10px;
         padding: 0 20px;
         border: 0;
-        border-radius: 999px;
+        border-radius: var(--button-radius);
         background: var(--green);
         color: white;
         font-size: 13px;
@@ -239,6 +240,31 @@
       .footer .brand-mark svg { width: 14px; height: 14px; }
       .footer-domain { letter-spacing: .04em; }
       .footer-note { text-align: right; }
+      .creator-launch { min-height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--green); font-size: 10px; font-weight: 700; }
+      .creator-launch:hover { background: var(--white); }
+      .creator-dialog {
+        width: min(620px, calc(100% - 28px)); max-height: min(88vh, 850px); padding: 0;
+        border: 1px solid var(--line); border-radius: 20px; background: var(--paper); color: var(--ink);
+        box-shadow: 0 24px 80px rgba(18, 38, 29, .25);
+      }
+      .creator-dialog::backdrop { background: rgba(18, 38, 29, .52); backdrop-filter: blur(3px); }
+      .creator-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 25px 19px; border-bottom: 1px solid var(--line); }
+      .creator-header h2 { margin: 0 0 6px; font-family: var(--serif); font-size: 29px; font-weight: 400; letter-spacing: -.04em; }
+      .creator-header p { max-width: 430px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+      .creator-close { width: 35px; height: 35px; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 50%; background: var(--white); color: var(--ink); font-size: 20px; line-height: 1; }
+      .creator-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 21px 25px; }
+      .creator-field { display: grid; gap: 7px; color: #435149; font-size: 11px; font-weight: 700; }
+      .creator-field input[type="text"] { width: 100%; min-height: 41px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--white); color: var(--ink); font: inherit; font-size: 12px; font-weight: 500; }
+      .creator-field input[type="color"] { width: 100%; height: 41px; padding: 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--white); }
+      .creator-field input[type="range"] { width: 100%; accent-color: var(--green); }
+      .creator-field output { color: var(--muted); font-size: 10px; font-weight: 500; }
+      .creator-field small { color: var(--muted); font-size: 9px; font-weight: 500; }
+      .creator-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 25px 21px; border-top: 1px solid var(--line); }
+      .creator-status { margin: 0; color: var(--green); font-size: 11px; }
+      .creator-reset { min-height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font-size: 11px; font-weight: 700; }
+      .creator-reset:hover { background: var(--white); }
+      .creator-actions-right { display: flex; align-items: center; gap: 9px; }
+      .creator-actions .button { min-height: 38px; padding: 0 15px; font-size: 11px; }
       .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
       @media (max-width: 800px) {
@@ -305,6 +331,10 @@
         .closing-card::after { right: -125px; }
         .footer-inner { align-items: flex-start; flex-wrap: wrap; }
         .footer-note { width: 100%; text-align: left; }
+        .creator-fields { grid-template-columns: 1fr; gap: 13px; padding: 17px 19px; }
+        .creator-header { padding: 20px 19px 16px; }
+        .creator-actions { align-items: flex-start; flex-direction: column; padding: 14px 19px 18px; }
+        .creator-actions-right { width: 100%; justify-content: flex-end; }
       }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
@@ -447,8 +477,55 @@
         <a class="brand" href="#" aria-label="Morar home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 18V11.5C5 7.9 7.9 5 11.5 5S18 7.9 18 11.5V18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M9 18v-6a2.5 2.5 0 0 1 5 0v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Morar</a>
         <span class="footer-domain">Proposed address: speakeden.com</span>
         <span class="footer-note">Made for wherever you’re headed.</span>
+        <button class="creator-launch" id="creator-launch" type="button">Creator studio</button>
       </div>
     </footer>
+
+    <dialog class="creator-dialog" id="creator-dialog" aria-labelledby="creator-title">
+      <form method="dialog">
+        <div class="creator-header">
+          <div>
+            <h2 id="creator-title">Make it yours.</h2>
+            <p>Changes preview instantly and save in this browser only. This editor has no private login; edits won’t publish or sync to other devices.</p>
+          </div>
+          <button class="creator-close" type="submit" aria-label="Close creator studio">&times;</button>
+        </div>
+        <div class="creator-fields">
+          <label class="creator-field">Brand name
+            <input id="creator-brand" type="text" maxlength="32" autocomplete="off">
+          </label>
+          <label class="creator-field">Main headline
+            <input id="creator-headline" type="text" maxlength="90" autocomplete="off">
+          </label>
+          <label class="creator-field">Header button
+            <input id="creator-nav-button" type="text" maxlength="32" autocomplete="off">
+          </label>
+          <label class="creator-field">Hero button
+            <input id="creator-hero-button" type="text" maxlength="32" autocomplete="off">
+          </label>
+          <label class="creator-field">Bottom button
+            <input id="creator-bottom-button" type="text" maxlength="32" autocomplete="off">
+          </label>
+          <label class="creator-field">Button shape
+            <input id="creator-radius" type="range" min="0" max="40" step="1">
+            <output id="creator-radius-output" for="creator-radius"></output>
+          </label>
+          <label class="creator-field">Main button color
+            <input id="creator-green" type="color">
+          </label>
+          <label class="creator-field">Page background
+            <input id="creator-paper" type="color">
+          </label>
+        </div>
+        <div class="creator-actions">
+          <p class="creator-status" id="creator-status" role="status" aria-live="polite">Ready to personalize.</p>
+          <div class="creator-actions-right">
+            <button class="creator-reset" id="creator-reset" type="button">Restore original</button>
+            <button class="button" type="submit">Done</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
 
     <script>
       const pathContent = {
@@ -546,6 +623,107 @@
         menuToggle.setAttribute("aria-expanded", "false");
         menuToggle.setAttribute("aria-label", "Open navigation");
       }));
+
+      const creatorDefaults = {
+        brand: "Morar",
+        headline: "Spanish for the life you’re building.",
+        navButton: "Start learning",
+        heroButton: "Try your first lesson",
+        bottomButton: "Find your first lesson",
+        green: "#214f40",
+        paper: "#f6f4ec",
+        radius: 0
+      };
+      const creatorStorageKey = "morar-creator-settings-v1";
+      const creatorDialog = document.getElementById("creator-dialog");
+      const creatorStatus = document.getElementById("creator-status");
+      const creatorInputs = {
+        brand: document.getElementById("creator-brand"),
+        headline: document.getElementById("creator-headline"),
+        navButton: document.getElementById("creator-nav-button"),
+        heroButton: document.getElementById("creator-hero-button"),
+        bottomButton: document.getElementById("creator-bottom-button"),
+        green: document.getElementById("creator-green"),
+        paper: document.getElementById("creator-paper"),
+        radius: document.getElementById("creator-radius")
+      };
+      let creatorSettings = { ...creatorDefaults };
+
+      const readCreatorSettings = () => {
+        try {
+          const stored = localStorage.getItem(creatorStorageKey);
+          if (!stored) return;
+          const parsed = JSON.parse(stored);
+          for (const key of ["brand", "headline", "navButton", "heroButton", "bottomButton"]) {
+            if (typeof parsed[key] === "string" && parsed[key].trim()) {
+              creatorSettings[key] = parsed[key].trim().slice(0, creatorDefaults[key].length === 0 ? 90 : key === "headline" ? 90 : 32);
+            }
+          }
+          for (const key of ["green", "paper"]) {
+            if (typeof parsed[key] === "string" && /^#[\da-f]{6}$/i.test(parsed[key])) creatorSettings[key] = parsed[key];
+          }
+          if (Number.isInteger(parsed.radius) && parsed.radius >= 0 && parsed.radius <= 40) creatorSettings.radius = parsed.radius;
+        } catch {
+          creatorStatus.textContent = "Saved settings couldn’t be read. You can restore the original design.";
+        }
+      };
+      const syncCreatorInputs = () => {
+        Object.entries(creatorInputs).forEach(([key, input]) => { input.value = creatorSettings[key]; });
+        document.getElementById("creator-radius-output").textContent = creatorSettings.radius === 0 ? "Pill" : `${creatorSettings.radius}px`;
+      };
+      const setBrandText = (element, brand) => {
+        element.setAttribute("aria-label", `${brand} home`);
+        const textNode = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+        if (textNode) textNode.textContent = brand;
+      };
+      const setButtonText = (element, label) => {
+        const textNode = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+        if (textNode) textNode.textContent = ` ${label} `;
+      };
+      const applyCreatorSettings = () => {
+        document.documentElement.style.setProperty("--green", creatorSettings.green);
+        document.documentElement.style.setProperty("--green-dark", `color-mix(in srgb, ${creatorSettings.green} 78%, #000)`);
+        document.documentElement.style.setProperty("--paper", creatorSettings.paper);
+        document.documentElement.style.setProperty("--button-radius", creatorSettings.radius === 0 ? "999px" : `${creatorSettings.radius}px`);
+        document.querySelectorAll(".brand").forEach((element) => setBrandText(element, creatorSettings.brand));
+        document.getElementById("hero-title").textContent = creatorSettings.headline;
+        document.querySelectorAll(".button").forEach((element) => {
+          if (element.closest(".nav-actions")) setButtonText(element, creatorSettings.navButton);
+          else if (element.closest(".hero-actions")) setButtonText(element, creatorSettings.heroButton);
+          else if (element.closest(".closing-card")) setButtonText(element, creatorSettings.bottomButton);
+        });
+      };
+      const saveCreatorSettings = () => {
+        try {
+          localStorage.setItem(creatorStorageKey, JSON.stringify(creatorSettings));
+          creatorStatus.textContent = "Saved on this device.";
+        } catch {
+          creatorStatus.textContent = "Preview updated, but this browser couldn’t save it.";
+        }
+      };
+      readCreatorSettings();
+      applyCreatorSettings();
+      syncCreatorInputs();
+      document.getElementById("creator-launch").addEventListener("click", () => creatorDialog.showModal());
+      document.getElementById("creator-reset").addEventListener("click", () => {
+        creatorSettings = { ...creatorDefaults };
+        applyCreatorSettings();
+        syncCreatorInputs();
+        try {
+          localStorage.removeItem(creatorStorageKey);
+          creatorStatus.textContent = "Original design restored.";
+        } catch {
+          creatorStatus.textContent = "Original preview restored, but saved settings couldn’t be cleared.";
+        }
+      });
+      Object.entries(creatorInputs).forEach(([key, input]) => {
+        input.addEventListener("input", () => {
+          creatorSettings[key] = key === "radius" ? Number(input.value) : input.value.trim() || creatorDefaults[key];
+          syncCreatorInputs();
+          applyCreatorSettings();
+          saveCreatorSettings();
+        });
+      });
     </script>
   </body>
 </html>
